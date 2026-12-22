@@ -3,5 +3,10 @@ node_modules/
 .env.*
 !.env.example
 *.zip
+.agents/
+.opencode/
+.copilot/
+AGENTS.md
+GEMINI.md
 .DS_Store
 Thumbs.db
