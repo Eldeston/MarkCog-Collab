@@ -1,4 +1,4 @@
-const CACHE_NAME = "markcog-collab-v6";
+const CACHE_NAME = "markcog-collab-v7";
 
 const PRECACHE_ASSETS = [
     "/",

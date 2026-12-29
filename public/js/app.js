@@ -1105,11 +1105,15 @@ async function init() {
 
     projects = await getAllProjects();
 
-    if (projects.length === 0) {
-        projects = buildDemoProjects();
-        for (const demo of projects) {
-            await saveProject(demo);
+    const seededDemoV2 = await getMeta("seededDemoV2", false);
+    if (projects.length === 0 || !seededDemoV2) {
+        for (const demo of buildDemoProjects()) {
+            if (!projects.some((p) => p.id === demo.id)) {
+                projects.push(demo);
+                await saveProject(demo);
+            }
         }
+        await setMeta("seededDemoV2", true);
     }
 
     renderAll();
