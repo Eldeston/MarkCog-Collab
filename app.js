@@ -233,7 +233,7 @@ function buildRuleBasedPlan(goal) {
 
 // --- Middleware & Page Routes ---
 
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({ limit: "5mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 app.get("/", (req, res) => {
@@ -453,6 +453,50 @@ app.put("/api/profile/:email/location", requireDb, async (req, res) => {
     } catch (error) {
         console.error("Update location error:", error);
         res.status(500).json({ success: false, message: "Failed to update location." });
+    }
+});
+
+// --- Profile Photo API (Week 7 Camera API — stored in MongoDB) ---
+
+app.get("/api/profile-photo/:email", requireDb, async (req, res) => {
+    try {
+        const email = normalizeEmail(decodeURIComponent(req.params.email));
+        const user = await db.collection("users").findOne(
+            { email },
+            { projection: { photo: 1, photoUpdatedAt: 1 } }
+        );
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User profile not found." });
+        }
+        res.json({ success: true, photo: user.photo || null, updatedAt: user.photoUpdatedAt || null });
+    } catch (error) {
+        console.error("Get profile photo error:", error);
+        res.status(500).json({ success: false, message: "Failed to load profile photo." });
+    }
+});
+
+app.put("/api/profile-photo/:email", requireDb, async (req, res) => {
+    try {
+        const email = normalizeEmail(decodeURIComponent(req.params.email));
+        const { photo } = req.body;
+
+        if (typeof photo !== "string" || !photo.startsWith("data:image/jpeg;base64,")) {
+            return res.status(400).json({ success: false, message: "Valid JPEG photo data URL is required." });
+        }
+
+        const result = await db.collection("users").updateOne(
+            { email },
+            { $set: { photo, photoUpdatedAt: new Date(), updatedAt: new Date() } }
+        );
+
+        if (result.matchedCount === 0) {
+            return res.status(404).json({ success: false, message: "User profile not found." });
+        }
+
+        res.json({ success: true, message: "Profile photo saved to MongoDB." });
+    } catch (error) {
+        console.error("Save profile photo error:", error);
+        res.status(500).json({ success: false, message: "Failed to save profile photo." });
     }
 });
 

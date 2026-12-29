@@ -5,7 +5,10 @@ import {
     enqueueSyncOp,
     getSyncQueue,
     getMeta,
-    setMeta
+    setMeta,
+    saveProfilePhoto,
+    getProfilePhoto,
+    markProfilePhotoSynced
 } from "./indexed-db.js";
 import { syncWithServer, requestAiPlan } from "./api.js";
 import {
@@ -25,6 +28,7 @@ let currentUser = null;
 let localProfile = null;
 let activeTimeZone = detectBrowserTimeZone();
 let lastGeneratedPlan = null;
+let cameraStream = null;
 
 function uid(prefix) {
     if (window.crypto && crypto.randomUUID) {
@@ -496,8 +500,16 @@ function openBoard(projectId) {
             const input = e.target.querySelector("input");
             const title = input.value.trim();
             if (!title) return;
+
+            const permission = await checkNotificationPermission();
             col.tasks.push({ id: uid("task"), title, done: false, priority: "medium" });
             await persistProjectChange(project);
+
+            const taskStatus = document.getElementById("taskStatus");
+            if (taskStatus) taskStatus.textContent = `Task saved successfully: "${title}"`;
+            if (permission === "granted") {
+                await showTaskNotification(title);
+            }
             openBoard(project.id);
         });
     });
@@ -887,6 +899,157 @@ document.getElementById("profileForm").addEventListener("submit", async (e) => {
     }
 });
 
+// --- Week 9 System Notifications ---
+
+function updateNotificationStatusUI() {
+    const label = document.getElementById("notificationStatusText");
+    if (!label) return;
+    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        label.textContent = "Permission: unsupported in this browser";
+        return;
+    }
+    label.textContent = `Permission: ${Notification.permission}`;
+}
+
+async function checkNotificationPermission() {
+    if (!("Notification" in window) || !("serviceWorker" in navigator)) {
+        return "unsupported";
+    }
+    if (Notification.permission === "default") {
+        try {
+            const permission = await Notification.requestPermission();
+            updateNotificationStatusUI();
+            return permission;
+        } catch {
+            return "denied";
+        }
+    }
+    updateNotificationStatusUI();
+    return Notification.permission;
+}
+
+async function showTaskNotification(taskTitle) {
+    if (!("Notification" in window) || Notification.permission !== "granted") {
+        return;
+    }
+    try {
+        const registration = await navigator.serviceWorker.ready;
+        await registration.showNotification("MarkCog Collab", {
+            body: `New task added: ${taskTitle}`,
+            icon: "/icons/icon.svg",
+            tag: "task-added",
+            data: { url: "/" }
+        });
+    } catch (error) {
+        console.warn("Notification error:", error);
+    }
+}
+
+document.getElementById("enableNotificationsBtn")?.addEventListener("click", async () => {
+    await checkNotificationPermission();
+});
+
+// --- Week 7 Camera API (getUserMedia + Canvas + IndexedDB + MongoDB) ---
+
+const cameraVideo = document.getElementById("camera");
+const profilePreview = document.getElementById("profilePreview");
+const photoStatus = document.getElementById("photoStatus");
+
+async function loadSavedProfilePhoto() {
+    try {
+        const saved = await getProfilePhoto();
+        if (saved && saved.photo && profilePreview) {
+            profilePreview.src = saved.photo;
+            photoStatus.textContent = saved.synced
+                ? "Saved profile photo loaded (synced)."
+                : "Saved profile photo loaded (local IndexedDB).";
+        }
+    } catch (error) {
+        console.warn("Failed to load saved photo:", error);
+    }
+}
+
+document.getElementById("startCameraBtn")?.addEventListener("click", async () => {
+    try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+            throw new Error("Camera API is not supported in this browser.");
+        }
+        cameraStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        cameraVideo.srcObject = cameraStream;
+        cameraVideo.classList.remove("hidden");
+        photoStatus.textContent = "Camera started successfully.";
+    } catch (error) {
+        console.error(error);
+        photoStatus.textContent = error.message || "Unable to access camera.";
+    }
+});
+
+document.getElementById("takePhotoBtn")?.addEventListener("click", async () => {
+    if (!cameraStream || cameraVideo.videoWidth === 0) {
+        photoStatus.textContent = "Start the camera first.";
+        return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.width = cameraVideo.videoWidth;
+    canvas.height = cameraVideo.videoHeight;
+    canvas.getContext("2d").drawImage(cameraVideo, 0, 0, canvas.width, canvas.height);
+
+    const capturedPhoto = canvas.toDataURL("image/jpeg", 0.7);
+    profilePreview.src = capturedPhoto;
+
+    try {
+        await saveProfilePhoto(capturedPhoto);
+        photoStatus.textContent = "Photo captured and saved in IndexedDB.";
+    } catch (error) {
+        console.error(error);
+        photoStatus.textContent = "Unable to save photo locally.";
+    }
+});
+
+document.getElementById("stopCameraBtn")?.addEventListener("click", () => {
+    if (cameraStream) {
+        cameraStream.getTracks().forEach((track) => track.stop());
+        cameraVideo.srcObject = null;
+        cameraVideo.classList.add("hidden");
+        cameraStream = null;
+        photoStatus.textContent = "Camera stopped.";
+    }
+});
+
+document.getElementById("syncPhotoBtn")?.addEventListener("click", async () => {
+    try {
+        const saved = await getProfilePhoto();
+        if (!saved) {
+            photoStatus.textContent = "No local profile photo found.";
+            return;
+        }
+        if (!currentUser) {
+            photoStatus.textContent = "Sign in to sync your photo with MongoDB (photo stays saved locally).";
+            return;
+        }
+        if (saved.synced) {
+            photoStatus.textContent = "Photo already synchronized with MongoDB.";
+            return;
+        }
+        const res = await fetch(`/api/profile-photo/${encodeURIComponent(currentUser.email)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ photo: saved.photo })
+        });
+        if (!res.ok) {
+            const errData = await res.json().catch(() => ({}));
+            throw new Error(errData.message || "Photo sync failed.");
+        }
+        await markProfilePhotoSynced();
+        photoStatus.textContent = "Photo synchronized with MongoDB.";
+    } catch (error) {
+        console.error(error);
+        photoStatus.textContent = error.message || "Could not sync photo.";
+    }
+});
+
+// --- Account Actions ---
+
 document.getElementById("signOutBtn").addEventListener("click", async () => {
     await setMeta("currentUser", null);
     currentUser = null;
@@ -952,6 +1115,8 @@ async function init() {
     renderAll();
     updateClockAndSummary();
     setInterval(updateClockAndSummary, 1000);
+    updateNotificationStatusUI();
+    await loadSavedProfilePhoto();
     await refreshStatusBar();
     if (currentUser && navigator.onLine) {
         await attemptSync();

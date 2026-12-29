@@ -1,4 +1,4 @@
-const CACHE_NAME = "markcog-collab-v5";
+const CACHE_NAME = "markcog-collab-v6";
 
 const PRECACHE_ASSETS = [
     "/",
@@ -70,6 +70,23 @@ self.addEventListener("fetch", (event) => {
                 }
                 return response;
             });
+        })
+    );
+});
+
+// Handle system notification clicks (Week 9 Practical Guide)
+self.addEventListener("notificationclick", (event) => {
+    const targetUrl = event.notification.data?.url || "/";
+    event.notification.close();
+
+    event.waitUntil(
+        clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+            for (const client of windowClients) {
+                if ("focus" in client) {
+                    return client.focus();
+                }
+            }
+            return clients.openWindow(targetUrl);
         })
     );
 });

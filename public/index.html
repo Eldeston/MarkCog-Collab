@@ -75,6 +75,7 @@
                     </div>
                     <h2 class="section-heading" id="boardTitle" style="margin-top:16px; margin-bottom:4px;"></h2>
                     <p class="project-meta" id="boardMeta"></p>
+                    <p id="taskStatus" class="muted" aria-live="polite" style="font-size:0.86rem; margin:6px 0 0;"></p>
                     <div class="board-columns" id="boardColumns"></div>
                 </div>
             </section>
@@ -167,6 +168,21 @@
                 </div>
 
                 <form id="profileForm">
+                    <fieldset class="fieldset-panel">
+                        <legend>Profile Photo (Camera API)</legend>
+                        <div class="camera-row">
+                            <img id="profilePreview" class="profile-photo" src="/icons/icon.svg" alt="Profile Photo Preview">
+                            <video id="camera" class="camera-video hidden" autoplay playsinline></video>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                            <button class="btn btn-primary btn-sm" id="startCameraBtn" type="button">Start Camera</button>
+                            <button class="btn btn-secondary btn-sm" id="takePhotoBtn" type="button">Take Photo</button>
+                            <button class="btn btn-ghost btn-sm" id="stopCameraBtn" type="button">Stop Camera</button>
+                            <button class="btn btn-secondary btn-sm" id="syncPhotoBtn" type="button">Sync Photo</button>
+                        </div>
+                        <p id="photoStatus" class="muted" style="font-size:0.85rem; margin:8px 0 0;"></p>
+                    </fieldset>
+
                     <fieldset class="fieldset-panel">
                         <legend>Personal Details</legend>
                         <div class="form-row">
@@ -300,7 +316,11 @@
                 </form>
 
                 <div class="panel" style="margin-top:20px;">
-                    <h3 style="margin-top:0;">Offline Storage &amp; Sync</h3>
+                    <h3 style="margin-top:0;">Notifications &amp; Offline Storage</h3>
+                    <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:12px;">
+                        <button class="btn btn-secondary btn-sm" id="enableNotificationsBtn" type="button">Enable Task Notifications</button>
+                        <span id="notificationStatusText" class="muted" style="font-size:0.85rem;">Permission: unknown</span>
+                    </div>
                     <p class="muted" id="lastSyncText">Last synced: Never (local-only mode)</p>
                     <button class="btn btn-ghost btn-sm" id="resetDemoBtn" type="button">Restore Demo Boards</button>
                 </div>

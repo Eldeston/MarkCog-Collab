@@ -78,14 +78,38 @@ body[data-accent="red"] {
 
 body.theme-dark {
     --surface: var(--accent-deep);
-    --surface-elevated: rgba(255, 255, 255, 0.06);
-    --surface-muted: rgba(255, 255, 255, 0.04);
-    --ice-blue: rgba(255, 255, 255, 0.09);
+    --surface-elevated: #0C2A23;
+    --surface-muted: #09211B;
+    --ice-blue: #10332A;
     --text: var(--accent-light);
-    --text-muted: rgba(236, 253, 245, 0.72);
-    --border: rgba(255, 255, 255, 0.16);
-    --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.45);
-    --shadow-soft: 0 4px 12px rgba(0, 0, 0, 0.35);
+    --text-muted: rgba(236, 253, 245, 0.78);
+    --border: rgba(236, 253, 245, 0.2);
+    --shadow-card: 0 12px 32px rgba(0, 0, 0, 0.6);
+    --shadow-soft: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+body.theme-dark[data-accent="blue"] {
+    --surface-elevated: #0E1A36;
+    --surface-muted: #0A142B;
+    --ice-blue: #132347;
+}
+
+body.theme-dark[data-accent="purple"] {
+    --surface-elevated: #1A1033;
+    --surface-muted: #130B26;
+    --ice-blue: #231642;
+}
+
+body.theme-dark[data-accent="orange"] {
+    --surface-elevated: #29180B;
+    --surface-muted: #211208;
+    --ice-blue: #362010;
+}
+
+body.theme-dark[data-accent="red"] {
+    --surface-elevated: #2A1010;
+    --surface-muted: #210B0B;
+    --ice-blue: #381616;
 }
 
 .accent-swatches {
@@ -646,11 +670,42 @@ body.theme-dark .btn-secondary {
 .modal-card {
     background: var(--surface-elevated);
     color: var(--text);
+    border: 1px solid var(--border);
     border-radius: var(--radius-lg);
     padding: 24px;
     width: 100%;
     max-width: 480px;
     box-shadow: var(--shadow-card);
+}
+
+/* Week 7 Camera API Preview Styles */
+.camera-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 12px;
+}
+
+.profile-photo {
+    width: 96px;
+    height: 96px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 3px solid var(--accent);
+    background: var(--surface-elevated);
+}
+
+.camera-video {
+    width: 280px;
+    max-width: 100%;
+    border-radius: var(--radius-md);
+    border: 2px solid var(--border);
+    background: #000000;
+}
+
+.camera-video.hidden {
+    display: none;
 }
 
 .modal-card h3 {

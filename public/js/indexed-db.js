@@ -1,6 +1,6 @@
 // Local-first IndexedDB storage for MarkCog Collab (evolved from Activity 4/5)
 const DB_NAME = "MarkCogCollabDB";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 let dbPromise = null;
 
@@ -20,6 +20,9 @@ export function openDatabase() {
             }
             if (!db.objectStoreNames.contains("meta")) {
                 db.createObjectStore("meta", { keyPath: "key" });
+            }
+            if (!db.objectStoreNames.contains("profilePhotos")) {
+                db.createObjectStore("profilePhotos", { keyPath: "id" });
             }
         };
 
@@ -115,4 +118,35 @@ export async function getMeta(key, fallback = null) {
 
 export async function setMeta(key, value) {
     await runTx("meta", "readwrite", (store) => store.put({ key, value }));
+}
+
+// --- Profile Photos (Week 7 Camera API) ---
+
+export async function saveProfilePhoto(photo) {
+    await runTx("profilePhotos", "readwrite", (store) =>
+        store.put({
+            id: "active-profile",
+            photo,
+            synced: false,
+            updatedAt: new Date().toISOString()
+        })
+    );
+}
+
+export async function getProfilePhoto() {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+        const tx = db.transaction(["profilePhotos"], "readonly");
+        const req = tx.objectStore("profilePhotos").get("active-profile");
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error);
+    });
+}
+
+export async function markProfilePhotoSynced() {
+    const existing = await getProfilePhoto();
+    if (!existing) return;
+    await runTx("profilePhotos", "readwrite", (store) =>
+        store.put({ ...existing, synced: true })
+    );
 }
