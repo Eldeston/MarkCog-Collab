@@ -48,18 +48,89 @@ function normalizeEmail(raw) {
     return typeof raw === "string" ? raw.trim().toLowerCase() : "";
 }
 
+function normalizeLocation(rawLocation) {
+    if (rawLocation === undefined || rawLocation === null) {
+        return {
+            valid: true,
+            location: {
+                city: "",
+                state: "",
+                country: "",
+                address: "",
+                latitude: null,
+                longitude: null,
+                updatedAt: null
+            }
+        };
+    }
+
+    if (typeof rawLocation !== "object" || Array.isArray(rawLocation)) {
+        return { valid: false, message: "Location must be an object." };
+    }
+
+    const city = typeof rawLocation.city === "string" ? rawLocation.city.trim() : "";
+    const state = typeof rawLocation.state === "string" ? rawLocation.state.trim() : "";
+    const country = typeof rawLocation.country === "string" ? rawLocation.country.trim() : "";
+    const address = typeof rawLocation.address === "string" ? rawLocation.address.trim() : "";
+
+    let latitude = null;
+    if (rawLocation.latitude !== undefined && rawLocation.latitude !== null && rawLocation.latitude !== "") {
+        const parsedLat = Number(rawLocation.latitude);
+        if (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90) {
+            return { valid: false, message: "Latitude must be a number between -90 and 90." };
+        }
+        latitude = Number(parsedLat.toFixed(6));
+    }
+
+    let longitude = null;
+    if (rawLocation.longitude !== undefined && rawLocation.longitude !== null && rawLocation.longitude !== "") {
+        const parsedLon = Number(rawLocation.longitude);
+        if (!Number.isFinite(parsedLon) || parsedLon < -180 || parsedLon > 180) {
+            return { valid: false, message: "Longitude must be a number between -180 and 180." };
+        }
+        longitude = Number(parsedLon.toFixed(6));
+    }
+
+    if ((latitude === null) !== (longitude === null)) {
+        return {
+            valid: false,
+            message: "Both latitude and longitude are required when providing coordinates."
+        };
+    }
+
+    const hasAnyValue = Boolean(city || state || country || address || latitude !== null);
+
+    return {
+        valid: true,
+        location: {
+            city,
+            state,
+            country,
+            address,
+            latitude,
+            longitude,
+            updatedAt: hasAnyValue ? new Date().toISOString() : null
+        }
+    };
+}
+
 function formatUserProfile(user) {
     return {
         firstName: user.firstName || "",
         lastName: user.lastName || "",
         email: user.email,
+        gender: user.gender || "Prefer not to say",
+        major: user.major || "",
         timezone: user.timezone || "UTC",
         bio: user.bio || "",
         location: user.location || {
             city: "",
+            state: "",
             country: "",
+            address: "",
             latitude: null,
-            longitude: null
+            longitude: null,
+            updatedAt: null
         },
         createdAt: user.createdAt || null,
         updatedAt: user.updatedAt || null
@@ -213,14 +284,21 @@ app.post("/api/auth/signup", requireDb, async (req, res) => {
         }
 
         const now = new Date();
+        const locationCheck = normalizeLocation(req.body.location);
+        if (!locationCheck.valid) {
+            return res.status(400).json({ success: false, message: locationCheck.message });
+        }
+
         const userDoc = {
             firstName,
             lastName,
             email,
+            gender: typeof req.body.gender === "string" && req.body.gender.trim() ? req.body.gender.trim() : "Prefer not to say",
+            major: typeof req.body.major === "string" ? req.body.major.trim() : "",
             passwordHash: hashPassword(password),
             timezone,
-            bio: "",
-            location: { city: "", country: "", latitude: null, longitude: null },
+            bio: typeof req.body.bio === "string" ? req.body.bio.trim() : "",
+            location: locationCheck.location,
             createdAt: now,
             updatedAt: now
         };
@@ -276,37 +354,197 @@ app.get("/api/profile/:email", requireDb, async (req, res) => {
 
 app.put("/api/profile/:email", requireDb, async (req, res) => {
     try {
+        const currentEmail = normalizeEmail(decodeURIComponent(req.params.email));
+        const user = await db.collection("users").findOne({ email: currentEmail });
+        if (!user) {
+            return res.status(404).json({ success: false, message: "User profile not found." });
+        }
+
+        const nextEmail = normalizeEmail(req.body.email) || currentEmail;
+        if (nextEmail !== currentEmail) {
+            const owner = await db.collection("users").findOne({ email: nextEmail });
+            if (owner) {
+                return res.status(409).json({ success: false, message: "Another account already uses that email." });
+            }
+        }
+
+        const chosenTimezone = typeof req.body.timezone === "string" && req.body.timezone.trim()
+            ? req.body.timezone.trim()
+            : (user.timezone || "UTC");
+
+        if (!isValidTimeZone(chosenTimezone)) {
+            return res.status(400).json({ success: false, message: "Please select a valid IANA timezone." });
+        }
+
+        const locationCheck = req.body.location !== undefined
+            ? normalizeLocation(req.body.location)
+            : normalizeLocation(user.location);
+        if (!locationCheck.valid) {
+            return res.status(400).json({ success: false, message: locationCheck.message });
+        }
+
+        const update = {
+            firstName: typeof req.body.firstName === "string" ? req.body.firstName.trim() : user.firstName,
+            lastName: typeof req.body.lastName === "string" ? req.body.lastName.trim() : user.lastName,
+            email: nextEmail,
+            gender: typeof req.body.gender === "string" && req.body.gender.trim() ? req.body.gender.trim() : (user.gender || "Prefer not to say"),
+            major: typeof req.body.major === "string" ? req.body.major.trim() : (user.major || ""),
+            bio: typeof req.body.bio === "string" ? req.body.bio.trim() : (user.bio || ""),
+            timezone: chosenTimezone,
+            location: locationCheck.location,
+            updatedAt: new Date()
+        };
+
+        if (typeof req.body.newPassword === "string" && req.body.newPassword.length > 0) {
+            if (!req.body.currentPassword || !verifyPassword(req.body.currentPassword, user.passwordHash)) {
+                return res.status(401).json({ success: false, message: "Current password is incorrect." });
+            }
+            if (req.body.newPassword.length < 8) {
+                return res.status(400).json({ success: false, message: "New password must be at least 8 characters." });
+            }
+            update.passwordHash = hashPassword(req.body.newPassword);
+        }
+
+        await db.collection("users").updateOne({ _id: user._id }, { $set: update });
+
+        if (nextEmail !== currentEmail) {
+            await db.collection("projects").updateMany(
+                { ownerEmail: currentEmail },
+                { $set: { ownerEmail: nextEmail } }
+            );
+        }
+
+        const updated = await db.collection("users").findOne({ _id: user._id }, { projection: { passwordHash: 0 } });
+        res.json({ success: true, message: "Profile updated successfully.", profile: formatUserProfile(updated) });
+    } catch (error) {
+        console.error("Update profile error:", error);
+        res.status(500).json({ success: false, message: "Failed to update profile." });
+    }
+});
+
+app.put("/api/profile/:email/location", requireDb, async (req, res) => {
+    try {
         const email = normalizeEmail(decodeURIComponent(req.params.email));
         const user = await db.collection("users").findOne({ email });
         if (!user) {
             return res.status(404).json({ success: false, message: "User profile not found." });
         }
 
+        const locationCheck = normalizeLocation(req.body.location || req.body);
+        if (!locationCheck.valid) {
+            return res.status(400).json({ success: false, message: locationCheck.message });
+        }
+
         const update = {
-            firstName: typeof req.body.firstName === "string" ? req.body.firstName.trim() : user.firstName,
-            lastName: typeof req.body.lastName === "string" ? req.body.lastName.trim() : user.lastName,
-            bio: typeof req.body.bio === "string" ? req.body.bio.trim() : (user.bio || ""),
-            timezone: typeof req.body.timezone === "string" && isValidTimeZone(req.body.timezone)
-                ? req.body.timezone.trim()
-                : (user.timezone || "UTC"),
+            location: locationCheck.location,
             updatedAt: new Date()
         };
 
-        if (req.body.location && typeof req.body.location === "object") {
-            update.location = {
-                city: typeof req.body.location.city === "string" ? req.body.location.city.trim() : "",
-                country: typeof req.body.location.country === "string" ? req.body.location.country.trim() : "",
-                latitude: Number.isFinite(Number(req.body.location.latitude)) ? Number(req.body.location.latitude) : null,
-                longitude: Number.isFinite(Number(req.body.location.longitude)) ? Number(req.body.location.longitude) : null
-            };
+        if (typeof req.body.timezone === "string" && req.body.timezone.trim()) {
+            if (!isValidTimeZone(req.body.timezone.trim())) {
+                return res.status(400).json({ success: false, message: "Invalid IANA timezone." });
+            }
+            update.timezone = req.body.timezone.trim();
         }
 
         await db.collection("users").updateOne({ _id: user._id }, { $set: update });
         const updated = await db.collection("users").findOne({ _id: user._id }, { projection: { passwordHash: 0 } });
-        res.json({ success: true, profile: formatUserProfile(updated) });
+        res.json({ success: true, message: "Location updated successfully.", profile: formatUserProfile(updated) });
     } catch (error) {
-        console.error("Update profile error:", error);
-        res.status(500).json({ success: false, message: "Failed to update profile." });
+        console.error("Update location error:", error);
+        res.status(500).json({ success: false, message: "Failed to update location." });
+    }
+});
+
+// --- Geocoding Proxy (OpenStreetMap Nominatim — carried forward from Activity 5) ---
+
+app.get("/api/geocode/reverse", async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lon = Number(req.query.lon);
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+        return res.status(400).json({ success: false, message: "Valid lat and lon query parameters are required." });
+    }
+
+    try {
+        const url = new URL("https://nominatim.openstreetmap.org/reverse");
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("lat", String(lat));
+        url.searchParams.set("lon", String(lon));
+        url.searchParams.set("addressdetails", "1");
+
+        const response = await fetch(url, {
+            headers: { "User-Agent": "MarkCogCollab/1.0", Accept: "application/json" },
+            signal: AbortSignal.timeout(7000)
+        });
+
+        if (!response.ok) throw new Error(`Nominatim responded with status ${response.status}`);
+
+        const data = await response.json();
+        const addr = data.address || {};
+
+        res.json({
+            success: true,
+            location: {
+                city: addr.city || addr.town || addr.village || addr.suburb || addr.county || "",
+                state: addr.state || addr.region || "",
+                country: addr.country || "",
+                address: data.display_name || "",
+                latitude: Number(lat.toFixed(6)),
+                longitude: Number(lon.toFixed(6))
+            }
+        });
+    } catch (error) {
+        console.error("Reverse geocode error:", error.message);
+        res.status(502).json({
+            success: false,
+            message: "Could not look up address automatically. Coordinates are kept; please enter city/country manually."
+        });
+    }
+});
+
+app.get("/api/geocode/search", async (req, res) => {
+    const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
+    if (!q) {
+        return res.status(400).json({ success: false, message: "Search query 'q' is required." });
+    }
+
+    try {
+        const url = new URL("https://nominatim.openstreetmap.org/search");
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("q", q);
+        url.searchParams.set("addressdetails", "1");
+        url.searchParams.set("limit", "1");
+
+        const response = await fetch(url, {
+            headers: { "User-Agent": "MarkCogCollab/1.0", Accept: "application/json" },
+            signal: AbortSignal.timeout(7000)
+        });
+
+        if (!response.ok) throw new Error(`Nominatim responded with status ${response.status}`);
+
+        const results = await response.json();
+        if (!Array.isArray(results) || results.length === 0) {
+            return res.status(404).json({ success: false, message: "No matching location found." });
+        }
+
+        const match = results[0];
+        const addr = match.address || {};
+
+        res.json({
+            success: true,
+            location: {
+                city: addr.city || addr.town || addr.village || addr.suburb || addr.county || "",
+                state: addr.state || addr.region || "",
+                country: addr.country || "",
+                address: match.display_name || q,
+                latitude: Number(Number(match.lat).toFixed(6)),
+                longitude: Number(Number(match.lon).toFixed(6))
+            }
+        });
+    } catch (error) {
+        console.error("Geocode search error:", error.message);
+        res.status(502).json({ success: false, message: "Location search service is unavailable right now." });
     }
 });
 

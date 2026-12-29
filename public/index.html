@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#007bff">
+    <meta name="theme-color" content="#10B981">
     <title>MarkCog Collab — Offline-First Project Management</title>
     <link rel="manifest" href="/manifest.json">
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
@@ -41,6 +41,7 @@
                     <p class="muted" id="subGreeting" style="margin: 4px 0 0;">Local-first workspace powered by IndexedDB &amp; MongoDB sync.</p>
                 </div>
                 <div class="status-bar">
+                    <span class="pill" id="headerClockPill" title="Current local time in your selected timezone">--:--:--</span>
                     <span class="pill pill-online" id="connectivityPill">● Online</span>
                     <span class="pill pill-queue" id="syncQueuePill">0 queued</span>
                     <button class="btn btn-secondary btn-sm" id="syncNowBtn" type="button">Sync Now</button>
@@ -130,16 +131,175 @@
 
             <!-- ACCOUNT VIEW -->
             <section class="view" id="view-account">
-                <h2 class="section-heading">Account &amp; Sync Settings</h2>
+                <h2 class="section-heading">Account, Timezone, Location &amp; Sync</h2>
+
+                <div class="profile-summary-card">
+                    <div class="profile-summary-header">
+                        <div>
+                            <h3 id="summaryName" style="margin:0 0 4px;">Guest Mode</h3>
+                            <p id="summaryEmail" class="muted" style="margin:0; font-size:0.88rem;">Local-only IndexedDB profile</p>
+                        </div>
+                        <div class="clock-badge">
+                            <span id="summaryTime" class="clock-time">--:--:--</span>
+                            <span id="summaryTimezone" class="muted" style="font-size:0.78rem;">UTC</span>
+                        </div>
+                    </div>
+                    <p id="summaryLocation" class="muted" style="margin:10px 0 0; font-size:0.88rem;">Location: Not set</p>
+                </div>
+
                 <div class="panel">
                     <p id="accountSummary" style="margin-top:0;"></p>
-                    <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
                         <a class="btn btn-primary" id="authLinkBtn" href="/auth">Sign In / Create Account</a>
                         <button class="btn btn-ghost" id="signOutBtn" type="button" style="display:none;">Sign Out</button>
                         <button class="btn btn-secondary" id="toggleThemeBtn" type="button">Toggle Dark Mode</button>
                     </div>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px;">
+                        <span class="muted" style="font-size:0.85rem; font-weight:700;">Accent Color:</span>
+                        <div class="accent-swatches" id="accentSwatches" role="group" aria-label="Accent color theme">
+                            <button class="accent-swatch active" type="button" data-accent="green" style="background:#10B981;" title="Green (Default)"></button>
+                            <button class="accent-swatch" type="button" data-accent="blue" style="background:#3B82F6;" title="Blue"></button>
+                            <button class="accent-swatch" type="button" data-accent="purple" style="background:#8B5CF6;" title="Purple"></button>
+                            <button class="accent-swatch" type="button" data-accent="orange" style="background:#F59E0B;" title="Orange"></button>
+                            <button class="accent-swatch" type="button" data-accent="red" style="background:#EF4444;" title="Red"></button>
+                        </div>
+                    </div>
                 </div>
-                <div class="panel">
+
+                <form id="profileForm">
+                    <fieldset class="fieldset-panel">
+                        <legend>Personal Details</legend>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="profFirstName">First Name</label>
+                                <input class="form-control" id="profFirstName" type="text" autocomplete="given-name">
+                            </div>
+                            <div class="form-group">
+                                <label for="profLastName">Last Name</label>
+                                <input class="form-control" id="profLastName" type="text" autocomplete="family-name">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="profEmail">Email</label>
+                                <input class="form-control" id="profEmail" type="email" autocomplete="email">
+                            </div>
+                            <div class="form-group">
+                                <label for="profGender">Gender</label>
+                                <select class="form-control" id="profGender">
+                                    <option value="Male">Male</option>
+                                    <option value="Female">Female</option>
+                                    <option value="Prefer not to say">Prefer not to say</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label for="profMajor">Major / Program (Optional)</label>
+                            <input class="form-control" id="profMajor" type="text" placeholder="e.g. Computer Science">
+                        </div>
+                        <div class="form-group">
+                            <label for="profBio">Bio (Optional)</label>
+                            <textarea class="form-control" id="profBio" rows="2" placeholder="Share study interests, campus, or goals..."></textarea>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset-panel">
+                        <legend>Timezone Settings</legend>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="timezoneFilter">Filter Timezones</label>
+                                <input class="form-control" id="timezoneFilter" type="text" placeholder="Search e.g. Dubai, London, New_York...">
+                            </div>
+                            <div class="form-group">
+                                <label for="profTimezone">Selected Timezone</label>
+                                <select class="form-control" id="profTimezone"></select>
+                            </div>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
+                            <button class="btn btn-secondary btn-sm" id="detectTimezoneBtn" type="button">Detect Browser Timezone</button>
+                            <span id="timezonePreview" class="muted" style="font-size:0.85rem;"></span>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset-panel">
+                        <legend>Location Services &amp; Map Preview</legend>
+                        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+                            <input class="form-control" id="locationSearchInput" type="text" placeholder="Search city, campus, or address..." style="flex:1; min-width:200px;">
+                            <button class="btn btn-secondary btn-sm" id="searchLocationBtn" type="button">Find Location</button>
+                        </div>
+                        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                            <button class="btn btn-primary btn-sm" id="detectLocationBtn" type="button">Use Current Location</button>
+                            <button class="btn btn-ghost btn-sm" id="clearLocationBtn" type="button">Clear Location</button>
+                        </div>
+                        <p id="locationStatus" class="muted" style="font-size:0.85rem; margin:6px 0 12px;"></p>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="profCity">City</label>
+                                <input class="form-control" id="profCity" type="text" placeholder="City">
+                            </div>
+                            <div class="form-group">
+                                <label for="profState">State / Region</label>
+                                <input class="form-control" id="profState" type="text" placeholder="State or Region">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="profCountry">Country</label>
+                                <input class="form-control" id="profCountry" type="text" placeholder="Country">
+                            </div>
+                            <div class="form-group">
+                                <label for="profAddress">Campus / Address</label>
+                                <input class="form-control" id="profAddress" type="text" placeholder="Campus or street address">
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="profLatitude">Latitude</label>
+                                <input class="form-control" id="profLatitude" type="number" step="any" placeholder="-90 to 90">
+                            </div>
+                            <div class="form-group">
+                                <label for="profLongitude">Longitude</label>
+                                <input class="form-control" id="profLongitude" type="number" step="any" placeholder="-180 to 180">
+                            </div>
+                        </div>
+
+                        <div id="mapPreviewContainer" class="map-preview hidden">
+                            <iframe id="mapFrame" title="Location map preview" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                            <div class="map-footer">
+                                <span id="coordsText" class="muted"></span>
+                                <a id="openMapLink" href="#" target="_blank" rel="noopener noreferrer">Open in OpenStreetMap ↗</a>
+                            </div>
+                        </div>
+                    </fieldset>
+
+                    <fieldset class="fieldset-panel" id="passwordFieldset" style="display:none;">
+                        <legend>Change Password (Optional)</legend>
+                        <div class="form-group">
+                            <label for="profCurrentPassword">Current Password</label>
+                            <input class="form-control" id="profCurrentPassword" type="password" autocomplete="current-password" placeholder="Required only if changing password">
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="profNewPassword">New Password</label>
+                                <input class="form-control" id="profNewPassword" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+                            </div>
+                            <div class="form-group">
+                                <label for="profConfirmNewPassword">Confirm New Password</label>
+                                <input class="form-control" id="profConfirmNewPassword" type="password" autocomplete="new-password" placeholder="Confirm new password">
+                            </div>
+                        </div>
+                        <label class="checkbox-inline">
+                            <input type="checkbox" id="profShowPassword">
+                            <span>Show Passwords</span>
+                        </label>
+                    </fieldset>
+
+                    <button class="btn btn-primary" type="submit" id="saveProfileBtn">Save Profile Changes</button>
+                    <div class="message-box" id="profileMessageBox"></div>
+                </form>
+
+                <div class="panel" style="margin-top:20px;">
                     <h3 style="margin-top:0;">Offline Storage &amp; Sync</h3>
                     <p class="muted" id="lastSyncText">Last synced: Never (local-only mode)</p>
                     <button class="btn btn-ghost btn-sm" id="resetDemoBtn" type="button">Restore Demo Boards</button>

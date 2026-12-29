@@ -8,10 +8,22 @@ import {
     setMeta
 } from "./indexed-db.js";
 import { syncWithServer, requestAiPlan } from "./api.js";
+import {
+    detectBrowserTimeZone,
+    getTimeZoneOffsetLabel,
+    populateTimeZoneSelect,
+    formatDateTimeInTimeZone,
+    formatLocationSummary,
+    detectCurrentCoordinates,
+    reverseGeocode,
+    forwardGeocode
+} from "./profile-utils.js";
 
 let projects = [];
 let activeProjectId = null;
 let currentUser = null;
+let localProfile = null;
+let activeTimeZone = detectBrowserTimeZone();
 let lastGeneratedPlan = null;
 
 function uid(prefix) {
@@ -31,11 +43,118 @@ function escapeHtml(value) {
 
 function formatDate(iso) {
     if (!iso) return "Unknown";
-    return new Date(iso).toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "long",
-        day: "numeric"
+    return formatDateTimeInTimeZone(iso, activeTimeZone, {
+        dateStyle: "medium",
+        timeStyle: "short"
     });
+}
+
+function getActiveProfile() {
+    if (currentUser) return currentUser;
+    if (localProfile) return localProfile;
+    return {
+        firstName: "",
+        lastName: "",
+        email: "",
+        gender: "Prefer not to say",
+        major: "",
+        bio: "",
+        timezone: activeTimeZone || detectBrowserTimeZone(),
+        location: { city: "", state: "", country: "", address: "", latitude: null, longitude: null }
+    };
+}
+
+function getFormLocation() {
+    const latRaw = document.getElementById("profLatitude").value.trim();
+    const lonRaw = document.getElementById("profLongitude").value.trim();
+    return {
+        city: document.getElementById("profCity").value.trim(),
+        state: document.getElementById("profState").value.trim(),
+        country: document.getElementById("profCountry").value.trim(),
+        address: document.getElementById("profAddress").value.trim(),
+        latitude: latRaw === "" ? null : Number(latRaw),
+        longitude: lonRaw === "" ? null : Number(lonRaw)
+    };
+}
+
+function updateClockAndSummary() {
+    const now = new Date();
+    const tz = document.getElementById("profTimezone")?.value || activeTimeZone || detectBrowserTimeZone();
+    const offset = getTimeZoneOffsetLabel(tz, now);
+    const timeOnly = formatDateTimeInTimeZone(now, tz, { dateStyle: undefined, timeStyle: "medium" });
+
+    const headerClock = document.getElementById("headerClockPill");
+    if (headerClock) {
+        headerClock.textContent = `${timeOnly} ${offset}`.trim();
+    }
+
+    const summaryTime = document.getElementById("summaryTime");
+    const summaryTz = document.getElementById("summaryTimezone");
+    const tzPreview = document.getElementById("timezonePreview");
+    if (summaryTime) summaryTime.textContent = timeOnly;
+    if (summaryTz) summaryTz.textContent = offset ? `${tz} (${offset})` : tz;
+    if (tzPreview) tzPreview.textContent = `Local time: ${formatDateTimeInTimeZone(now, tz)}`;
+
+    const first = document.getElementById("profFirstName")?.value.trim() || "";
+    const last = document.getElementById("profLastName")?.value.trim() || "";
+    const fullName = [first, last].filter(Boolean).join(" ") || (currentUser ? "User" : "Guest Mode");
+    const summaryName = document.getElementById("summaryName");
+    const summaryEmail = document.getElementById("summaryEmail");
+    const summaryLocation = document.getElementById("summaryLocation");
+    if (summaryName) summaryName.textContent = fullName;
+    if (summaryEmail) summaryEmail.textContent = document.getElementById("profEmail")?.value.trim() || (currentUser ? currentUser.email : "Local-only IndexedDB profile");
+    if (summaryLocation) summaryLocation.textContent = `Location: ${formatLocationSummary(getFormLocation())}`;
+}
+
+function updateMapPreview() {
+    const container = document.getElementById("mapPreviewContainer");
+    const frame = document.getElementById("mapFrame");
+    const coordsText = document.getElementById("coordsText");
+    const openLink = document.getElementById("openMapLink");
+    const latRaw = document.getElementById("profLatitude").value.trim();
+    const lonRaw = document.getElementById("profLongitude").value.trim();
+    const lat = Number(latRaw);
+    const lon = Number(lonRaw);
+
+    if (
+        latRaw === "" || lonRaw === "" ||
+        !Number.isFinite(lat) || !Number.isFinite(lon) ||
+        lat < -90 || lat > 90 || lon < -180 || lon > 180
+    ) {
+        container.classList.add("hidden");
+        frame.removeAttribute("src");
+        return;
+    }
+
+    const delta = 0.02;
+    frame.src = `https://www.openstreetmap.org/export/embed.html?bbox=${(lon - delta).toFixed(6)},${(lat - delta).toFixed(6)},${(lon + delta).toFixed(6)},${(lat + delta).toFixed(6)}&layer=mapnik&marker=${lat},${lon}`;
+    coordsText.textContent = `Coordinates: ${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+    openLink.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=14/${lat}/${lon}`;
+    container.classList.remove("hidden");
+}
+
+function applyLocationFields(location = {}) {
+    document.getElementById("profCity").value = location.city || "";
+    document.getElementById("profState").value = location.state || "";
+    document.getElementById("profCountry").value = location.country || "";
+    document.getElementById("profAddress").value = location.address || "";
+    document.getElementById("profLatitude").value = location.latitude !== null && location.latitude !== undefined ? location.latitude : "";
+    document.getElementById("profLongitude").value = location.longitude !== null && location.longitude !== undefined ? location.longitude : "";
+    updateMapPreview();
+    updateClockAndSummary();
+}
+
+function populateProfileForm(profile) {
+    activeTimeZone = profile.timezone || detectBrowserTimeZone();
+    document.getElementById("profFirstName").value = profile.firstName || "";
+    document.getElementById("profLastName").value = profile.lastName || "";
+    document.getElementById("profEmail").value = profile.email || "";
+    document.getElementById("profGender").value = profile.gender || "Prefer not to say";
+    document.getElementById("profMajor").value = profile.major || "";
+    document.getElementById("profBio").value = profile.bio || "";
+    populateTimeZoneSelect(document.getElementById("profTimezone"), activeTimeZone, document.getElementById("timezoneFilter").value);
+    applyLocationFields(profile.location || {});
+    updateClockAndSummary();
 }
 
 function calcProgress(project) {
@@ -101,6 +220,91 @@ function buildDemoProjects() {
                     tasks: [
                         { id: "u3", title: "Responsive desktop rail", done: true, priority: "medium" },
                         { id: "u4", title: "Mobile floating pill bar", done: true, priority: "high" }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "demo_portfolio",
+            workspace: "Personal",
+            title: "Personal Web Portfolio",
+            description: "Completed showcase site modeled after the Deliverable 1 prototype.",
+            collaborators: [],
+            updatedAt: now,
+            createdAt: now,
+            columns: [
+                {
+                    id: "col_pf_proto",
+                    title: "Prototype",
+                    tasks: [
+                        { id: "p1", title: "Design hero & project cards", done: true, priority: "high" },
+                        { id: "p2", title: "Add dark/light theme toggle", done: true, priority: "medium" },
+                        { id: "p3", title: "Write project case studies", done: true, priority: "medium" }
+                    ]
+                },
+                {
+                    id: "col_pf_deploy",
+                    title: "Deployment",
+                    tasks: [
+                        { id: "p4", title: "Optimize images & Lighthouse score", done: true, priority: "high" },
+                        { id: "p5", title: "Publish to GitHub Pages", done: true, priority: "high" }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "demo_potholegrade",
+            workspace: "Academic",
+            title: "PotholeGrade AI Portfolio",
+            description: "AI for Creativity final submission due 9 January 2027.",
+            collaborators: [],
+            updatedAt: now,
+            createdAt: now,
+            columns: [
+                {
+                    id: "col_pg_research",
+                    title: "Research",
+                    tasks: [
+                        { id: "g1", title: "Collect 12 base papers", done: true, priority: "high" },
+                        { id: "g2", title: "Trim R&D doc to 2,500 ±10% words", done: false, priority: "high" },
+                        { id: "g3", title: "Remove WORKING NOTES section", done: false, priority: "medium" }
+                    ]
+                },
+                {
+                    id: "col_pg_model",
+                    title: "Model & Evidence",
+                    tasks: [
+                        { id: "g4", title: "Run & verify all 18 notebook cells", done: false, priority: "high" },
+                        { id: "g5", title: "Export evidence PDF & screenshots", done: false, priority: "medium" },
+                        { id: "g6", title: "Record 6–8 min video essay", done: false, priority: "high" }
+                    ]
+                }
+            ]
+        },
+        {
+            id: "demo_sdv",
+            workspace: "Personal",
+            title: "Super Duper Vanilla Roadmap",
+            description: "Ongoing shader pack updates and community issue triage.",
+            collaborators: ["contributors@eld.example"],
+            updatedAt: now,
+            createdAt: now,
+            columns: [
+                {
+                    id: "col_sdv_proto",
+                    title: "Prototype",
+                    tasks: [
+                        { id: "s1", title: "Tune atmospheric scattering", done: true, priority: "medium" },
+                        { id: "s2", title: "Test mobile GPU compatibility", done: true, priority: "high" },
+                        { id: "s3", title: "Fix water reflection artifact", done: false, priority: "high" }
+                    ]
+                },
+                {
+                    id: "col_sdv_rel",
+                    title: "Release",
+                    tasks: [
+                        { id: "s4", title: "Update changelog & docs", done: false, priority: "low" },
+                        { id: "s5", title: "Tag release build on GitHub", done: false, priority: "medium" }
                     ]
                 }
             ]
@@ -347,18 +551,25 @@ function renderAccount() {
     const summary = document.getElementById("accountSummary");
     const authBtn = document.getElementById("authLinkBtn");
     const signOutBtn = document.getElementById("signOutBtn");
+    const passwordFieldset = document.getElementById("passwordFieldset");
+    const profile = getActiveProfile();
 
     if (currentUser) {
         greeting.textContent = `Welcome back, ${currentUser.firstName || currentUser.email}.`;
         summary.textContent = `Signed in as ${currentUser.firstName} ${currentUser.lastName} (${currentUser.email}). Boards sync automatically with MongoDB when online.`;
         authBtn.style.display = "none";
         signOutBtn.style.display = "inline-flex";
+        passwordFieldset.style.display = "block";
     } else {
-        greeting.textContent = "Welcome back, Guest.";
-        summary.textContent = "Using local-only IndexedDB mode. Sign in to enable cloud synchronization with MongoDB across devices.";
+        const nameLabel = profile.firstName || "Guest";
+        greeting.textContent = `Welcome back, ${nameLabel}.`;
+        summary.textContent = "Using local-only IndexedDB mode. You can still configure your profile, timezone, and location locally — or sign in to sync with MongoDB.";
         authBtn.style.display = "inline-flex";
         signOutBtn.style.display = "none";
+        passwordFieldset.style.display = "none";
     }
+
+    populateProfileForm(profile);
 }
 
 function renderAll() {
@@ -502,12 +713,199 @@ document.getElementById("saveAiPlanBtn").addEventListener("click", async () => {
     openBoard(project.id);
 });
 
-// --- Account Actions ---
+// --- Account, Timezone, Geolocation & Password Events ---
+
+document.getElementById("timezoneFilter").addEventListener("input", (e) => {
+    const tzSelect = document.getElementById("profTimezone");
+    populateTimeZoneSelect(tzSelect, tzSelect.value || activeTimeZone, e.target.value);
+    updateClockAndSummary();
+});
+
+document.getElementById("profTimezone").addEventListener("change", (e) => {
+    activeTimeZone = e.target.value || detectBrowserTimeZone();
+    updateClockAndSummary();
+});
+
+document.getElementById("detectTimezoneBtn").addEventListener("click", () => {
+    const detected = detectBrowserTimeZone();
+    activeTimeZone = detected;
+    document.getElementById("timezoneFilter").value = "";
+    populateTimeZoneSelect(document.getElementById("profTimezone"), detected);
+    updateClockAndSummary();
+});
+
+document.getElementById("detectLocationBtn").addEventListener("click", async () => {
+    const btn = document.getElementById("detectLocationBtn");
+    const status = document.getElementById("locationStatus");
+    btn.disabled = true;
+    status.textContent = "Detecting your current location...";
+
+    try {
+        const coords = await detectCurrentCoordinates();
+        document.getElementById("profLatitude").value = coords.latitude;
+        document.getElementById("profLongitude").value = coords.longitude;
+        updateMapPreview();
+
+        try {
+            const geocoded = await reverseGeocode(coords.latitude, coords.longitude);
+            applyLocationFields(geocoded);
+            status.textContent = "Location detected and address filled in. Save profile changes to persist.";
+        } catch (geoErr) {
+            updateClockAndSummary();
+            status.textContent = geoErr.message;
+        }
+    } catch (error) {
+        status.textContent = error.message;
+    } finally {
+        btn.disabled = false;
+    }
+});
+
+document.getElementById("searchLocationBtn").addEventListener("click", async () => {
+    const query = document.getElementById("locationSearchInput").value.trim();
+    const status = document.getElementById("locationStatus");
+    const btn = document.getElementById("searchLocationBtn");
+    if (!query) {
+        status.textContent = "Enter a city, campus, or address to search.";
+        return;
+    }
+
+    btn.disabled = true;
+    status.textContent = "Searching location...";
+    try {
+        const found = await forwardGeocode(query);
+        applyLocationFields(found);
+        status.textContent = `Found: ${found.address || formatLocationSummary(found)}. Save profile changes to persist.`;
+    } catch (error) {
+        status.textContent = error.message;
+    } finally {
+        btn.disabled = false;
+    }
+});
+
+document.getElementById("clearLocationBtn").addEventListener("click", () => {
+    document.getElementById("locationSearchInput").value = "";
+    applyLocationFields({});
+    document.getElementById("locationStatus").textContent = "Location cleared. Save profile changes to persist.";
+});
+
+["profFirstName", "profLastName", "profEmail", "profCity", "profState", "profCountry", "profAddress"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", updateClockAndSummary);
+});
+
+["profLatitude", "profLongitude"].forEach((id) => {
+    document.getElementById(id).addEventListener("input", () => {
+        updateMapPreview();
+        updateClockAndSummary();
+    });
+});
+
+document.getElementById("profShowPassword").addEventListener("change", (e) => {
+    const type = e.target.checked ? "text" : "password";
+    ["profCurrentPassword", "profNewPassword", "profConfirmNewPassword"].forEach((id) => {
+        document.getElementById(id).type = type;
+    });
+});
+
+document.getElementById("profileForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const msg = document.getElementById("profileMessageBox");
+    msg.className = "message-box";
+
+    const currentPassword = document.getElementById("profCurrentPassword").value;
+    const newPassword = document.getElementById("profNewPassword").value;
+    const confirmNewPassword = document.getElementById("profConfirmNewPassword").value;
+
+    if (currentUser && (currentPassword || newPassword || confirmNewPassword)) {
+        if (!currentPassword) {
+            msg.textContent = "Enter your current password to set a new password.";
+            msg.className = "message-box show error";
+            return;
+        }
+        if (newPassword.length < 8) {
+            msg.textContent = "New password must be at least 8 characters.";
+            msg.className = "message-box show error";
+            return;
+        }
+        if (newPassword !== confirmNewPassword) {
+            msg.textContent = "New passwords do not match.";
+            msg.className = "message-box show error";
+            return;
+        }
+    }
+
+    const payload = {
+        firstName: document.getElementById("profFirstName").value.trim(),
+        lastName: document.getElementById("profLastName").value.trim(),
+        email: document.getElementById("profEmail").value.trim(),
+        gender: document.getElementById("profGender").value,
+        major: document.getElementById("profMajor").value.trim(),
+        bio: document.getElementById("profBio").value.trim(),
+        timezone: document.getElementById("profTimezone").value || detectBrowserTimeZone(),
+        location: getFormLocation()
+    };
+
+    activeTimeZone = payload.timezone;
+
+    if (!currentUser) {
+        localProfile = payload;
+        await setMeta("localProfile", localProfile);
+        renderAccount();
+        msg.textContent = "Profile saved locally to IndexedDB!";
+        msg.className = "message-box show success";
+        return;
+    }
+
+    if (newPassword) {
+        payload.currentPassword = currentPassword;
+        payload.newPassword = newPassword;
+    }
+
+    try {
+        const res = await fetch(`/api/profile/${encodeURIComponent(currentUser.email)}`, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || "Failed to update profile.");
+
+        currentUser = data.profile;
+        await setMeta("currentUser", currentUser);
+        document.getElementById("profCurrentPassword").value = "";
+        document.getElementById("profNewPassword").value = "";
+        document.getElementById("profConfirmNewPassword").value = "";
+        renderAccount();
+        msg.textContent = "Profile saved to MongoDB & cached locally!";
+        msg.className = "message-box show success";
+    } catch (error) {
+        currentUser = { ...currentUser, ...payload };
+        await setMeta("currentUser", currentUser);
+        renderAccount();
+        msg.textContent = `Saved locally (server unavailable: ${error.message}).`;
+        msg.className = "message-box show error";
+    }
+});
 
 document.getElementById("signOutBtn").addEventListener("click", async () => {
     await setMeta("currentUser", null);
     currentUser = null;
     renderAccount();
+});
+
+function applyAccentTheme(accent) {
+    const valid = ["green", "blue", "purple", "orange", "red"].includes(accent) ? accent : "green";
+    document.body.dataset.accent = valid;
+    document.querySelectorAll(".accent-swatch").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.accent === valid);
+    });
+}
+
+document.querySelectorAll(".accent-swatch").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+        applyAccentTheme(btn.dataset.accent);
+        await setMeta("accent", btn.dataset.accent);
+    });
 });
 
 document.getElementById("toggleThemeBtn").addEventListener("click", async () => {
@@ -535,7 +933,13 @@ async function init() {
     const theme = await getMeta("theme", "light");
     if (theme === "dark") document.body.classList.add("theme-dark");
 
+    const accent = await getMeta("accent", "green");
+    applyAccentTheme(accent);
+
     currentUser = await getMeta("currentUser", null);
+    localProfile = await getMeta("localProfile", null);
+    activeTimeZone = (currentUser?.timezone || localProfile?.timezone || detectBrowserTimeZone());
+
     projects = await getAllProjects();
 
     if (projects.length === 0) {
@@ -546,6 +950,8 @@ async function init() {
     }
 
     renderAll();
+    updateClockAndSummary();
+    setInterval(updateClockAndSummary, 1000);
     await refreshStatusBar();
     if (currentUser && navigator.onLine) {
         await attemptSync();

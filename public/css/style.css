@@ -1,17 +1,22 @@
-/* MarkCog Collab — Design System (derived from Deliverable 1 Figma Stylesheet) */
-:root {
-    --brand-blue: #007bff;
-    --brand-blue-dark: #0062cc;
-    --ice-blue: #cce6ff;
-    --navy: #041e3a;
-    --surface: #ffffff;
-    --surface-elevated: #ffffff;
-    --surface-muted: #f4f8fc;
-    --text: #041e3a;
-    --text-muted: #35506d;
-    --border: rgba(4, 30, 58, 0.12);
-    --shadow-card: 0 8px 20px rgba(4, 30, 58, 0.12);
-    --shadow-soft: 0 4px 12px rgba(4, 30, 58, 0.08);
+/* MarkCog Collab — Design System (loosely inspired by MarkCog-Notepad; default Green palette) */
+:root,
+body[data-accent="green"] {
+    --accent: #10B981;
+    --accent-dark: #059669;
+    --accent-light: #ECFDF5;
+    --accent-deep: #061A16;
+    --brand-blue: var(--accent);
+    --brand-blue-dark: var(--accent-dark);
+    --ice-blue: #D1FAE5;
+    --navy: var(--accent-deep);
+    --surface: var(--accent-light);
+    --surface-elevated: #FFFFFF;
+    --surface-muted: #F4FDF9;
+    --text: var(--accent-deep);
+    --text-muted: #2F5D50;
+    --border: rgba(6, 26, 22, 0.14);
+    --shadow-card: 0 8px 20px rgba(6, 26, 22, 0.12);
+    --shadow-soft: 0 4px 12px rgba(6, 26, 22, 0.08);
     --radius-lg: 20px;
     --radius-md: 14px;
     --radius-sm: 10px;
@@ -19,16 +24,99 @@
     --bottom-nav-height: 76px;
 }
 
+body[data-accent="blue"] {
+    --accent: #3B82F6;
+    --accent-dark: #2563EB;
+    --accent-light: #EFF6FF;
+    --accent-deep: #060B1A;
+    --ice-blue: #DBEAFE;
+    --surface-muted: #F5F9FF;
+    --text-muted: #334E73;
+    --border: rgba(6, 11, 26, 0.14);
+    --shadow-card: 0 8px 20px rgba(6, 11, 26, 0.12);
+    --shadow-soft: 0 4px 12px rgba(6, 11, 26, 0.08);
+}
+
+body[data-accent="purple"] {
+    --accent: #8B5CF6;
+    --accent-dark: #7C3AED;
+    --accent-light: #F5F3FF;
+    --accent-deep: #0A061A;
+    --ice-blue: #EDE9FE;
+    --surface-muted: #FAF9FF;
+    --text-muted: #4C3F73;
+    --border: rgba(10, 6, 26, 0.14);
+    --shadow-card: 0 8px 20px rgba(10, 6, 26, 0.12);
+    --shadow-soft: 0 4px 12px rgba(10, 6, 26, 0.08);
+}
+
+body[data-accent="orange"] {
+    --accent: #F59E0B;
+    --accent-dark: #D97706;
+    --accent-light: #FFFBEB;
+    --accent-deep: #1A0B06;
+    --ice-blue: #FEF3C7;
+    --surface-muted: #FFFDF5;
+    --text-muted: #6B4A2B;
+    --border: rgba(26, 11, 6, 0.14);
+    --shadow-card: 0 8px 20px rgba(26, 11, 6, 0.12);
+    --shadow-soft: 0 4px 12px rgba(26, 11, 6, 0.08);
+}
+
+body[data-accent="red"] {
+    --accent: #EF4444;
+    --accent-dark: #DC2626;
+    --accent-light: #FEF2F2;
+    --accent-deep: #1A0606;
+    --ice-blue: #FEE2E2;
+    --surface-muted: #FFF8F8;
+    --text-muted: #6E3636;
+    --border: rgba(26, 6, 6, 0.14);
+    --shadow-card: 0 8px 20px rgba(26, 6, 6, 0.12);
+    --shadow-soft: 0 4px 12px rgba(26, 6, 6, 0.08);
+}
+
 body.theme-dark {
-    --surface: #0a0a0a;
-    --surface-elevated: #141a24;
-    --surface-muted: #0f1724;
-    --ice-blue: #0d223b;
-    --text: #f5f9ff;
-    --text-muted: #a6bbd4;
-    --border: rgba(204, 230, 255, 0.16);
+    --surface: var(--accent-deep);
+    --surface-elevated: rgba(255, 255, 255, 0.06);
+    --surface-muted: rgba(255, 255, 255, 0.04);
+    --ice-blue: rgba(255, 255, 255, 0.09);
+    --text: var(--accent-light);
+    --text-muted: rgba(236, 253, 245, 0.72);
+    --border: rgba(255, 255, 255, 0.16);
     --shadow-card: 0 8px 24px rgba(0, 0, 0, 0.45);
     --shadow-soft: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+.accent-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+}
+
+.accent-swatch {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.accent-swatch:hover {
+    transform: scale(1.1);
+}
+
+.accent-swatch.active {
+    border-color: var(--text);
+    box-shadow: 0 0 0 2px var(--surface);
+}
+
+.clock-time,
+#headerClockPill,
+#syncQueuePill {
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 *,
@@ -601,6 +689,90 @@ body.theme-dark .btn-secondary {
     justify-content: center;
     padding: 24px;
     background: linear-gradient(135deg, var(--ice-blue) 0%, var(--surface) 60%);
+}
+
+/* Profile, Live Clock & Map Preview (carried forward from Activity 5) */
+.profile-summary-card {
+    background: var(--ice-blue);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    box-shadow: var(--shadow-soft);
+    margin-bottom: 20px;
+}
+
+.profile-summary-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.clock-badge {
+    background: var(--surface-elevated);
+    border-radius: var(--radius-md);
+    padding: 10px 16px;
+    text-align: right;
+    box-shadow: var(--shadow-soft);
+}
+
+.clock-time {
+    display: block;
+    font-size: 1.25rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.fieldset-panel {
+    background: var(--surface-muted);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    margin: 0 0 18px;
+}
+
+.fieldset-panel legend {
+    font-weight: 800;
+    padding: 0 8px;
+    font-size: 0.95rem;
+}
+
+.map-preview {
+    margin-top: 14px;
+    border-radius: var(--radius-md);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    background: var(--surface-elevated);
+}
+
+.map-preview.hidden {
+    display: none;
+}
+
+.map-preview iframe {
+    display: block;
+    width: 100%;
+    height: 240px;
+    border: 0;
+}
+
+.map-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    font-size: 0.84rem;
+}
+
+.checkbox-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    cursor: pointer;
+    user-select: none;
 }
 
 .auth-card {

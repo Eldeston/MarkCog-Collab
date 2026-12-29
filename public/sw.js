@@ -1,4 +1,4 @@
-const CACHE_NAME = "markcog-collab-v1";
+const CACHE_NAME = "markcog-collab-v5";
 
 const PRECACHE_ASSETS = [
     "/",
@@ -10,6 +10,7 @@ const PRECACHE_ASSETS = [
     "/icons/icon.svg",
     "/js/register-sw.js",
     "/js/indexed-db.js",
+    "/js/profile-utils.js",
     "/js/api.js",
     "/js/auth.js",
     "/js/app.js"

@@ -24,6 +24,14 @@ function setMode(mode) {
 tabLoginBtn.addEventListener("click", () => setMode("login"));
 tabSignupBtn.addEventListener("click", () => setMode("signup"));
 
+document.getElementById("loginShowPassword").addEventListener("change", (e) => {
+    document.getElementById("loginPassword").type = e.target.checked ? "text" : "password";
+});
+
+document.getElementById("signupShowPassword").addEventListener("change", (e) => {
+    document.getElementById("signupPassword").type = e.target.checked ? "text" : "password";
+});
+
 loginForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     try {
@@ -46,6 +54,8 @@ signupForm.addEventListener("submit", async (event) => {
             firstName: document.getElementById("signupFirstName").value,
             lastName: document.getElementById("signupLastName").value,
             email: document.getElementById("signupEmail").value,
+            gender: document.getElementById("signupGender").value,
+            major: document.getElementById("signupMajor").value.trim(),
             password: document.getElementById("signupPassword").value,
             timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"
         });

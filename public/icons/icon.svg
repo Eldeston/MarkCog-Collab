@@ -1,14 +1,24 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MarkCog Collab Icon">
-  <rect width="512" height="512" rx="112" fill="#007bff"/>
-  <rect x="88" y="108" width="144" height="296" rx="28" fill="#ffffff"/>
-  <rect x="268" y="108" width="156" height="176" rx="28" fill="#cce6ff"/>
-  <rect x="268" y="312" width="156" height="92" rx="28" fill="#041e3a"/>
-  <rect x="116" y="152" width="88" height="20" rx="10" fill="#007bff"/>
-  <rect x="116" y="196" width="88" height="20" rx="10" fill="#cce6ff"/>
-  <rect x="116" y="240" width="64" height="20" rx="10" fill="#cce6ff"/>
-  <circle cx="316" cy="176" r="18" fill="#007bff"/>
-  <rect x="348" y="166" width="48" height="20" rx="10" fill="#041e3a"/>
-  <circle cx="316" cy="228" r="18" fill="#007bff"/>
-  <rect x="348" y="218" width="48" height="20" rx="10" fill="#041e3a"/>
-  <rect x="304" y="348" width="84" height="20" rx="10" fill="#ffffff"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#061A16"/>
+    </linearGradient>
+    <filter id="cogShadow" x="-30%" y="-30%" width="160%" height="160%">
+      <feDropShadow dx="10" dy="20" stdDeviation="16" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+    <mask id="cogCutout">
+      <rect x="-300" y="-300" width="600" height="600" fill="#FFFFFF"/>
+      <circle cx="0" cy="0" r="60" fill="#000000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <!-- Subtle offset ghost cog (Collab echo motif) -->
+  <g transform="translate(272 238) rotate(-42) scale(1.06 0.68)" opacity="0.22">
+    <path d="M 123.95,-22.64 L 176.22,-25.08 L 176.22,25.08 L 123.95,22.64 L 103.65,71.64 L 142.34,106.87 L 106.87,142.34 L 71.64,103.65 L 22.64,123.95 L 25.08,176.22 L -25.08,176.22 L -22.64,123.95 L -71.64,103.65 L -106.87,142.34 L -142.34,106.87 L -103.65,71.64 L -123.95,22.64 L -176.22,25.08 L -176.22,-25.08 L -123.95,-22.64 L -103.65,-71.64 L -142.34,-106.87 L -106.87,-142.34 L -71.64,-103.65 L -22.64,-123.95 L -25.08,-176.22 L 25.08,-176.22 L 22.64,-123.95 L 71.64,-103.65 L 106.87,-142.34 L 142.34,-106.87 L 103.65,-71.64 Z" fill="#A7F3D0" mask="url(#cogCutout)"/>
+  </g>
+  <!-- Massive diagonal white 8-tooth cog (MarkCog signature) -->
+  <g transform="translate(254 258) rotate(-42) scale(1.16 0.72)" filter="url(#cogShadow)">
+    <path d="M 123.95,-22.64 L 176.22,-25.08 L 176.22,25.08 L 123.95,22.64 L 103.65,71.64 L 142.34,106.87 L 106.87,142.34 L 71.64,103.65 L 22.64,123.95 L 25.08,176.22 L -25.08,176.22 L -22.64,123.95 L -71.64,103.65 L -106.87,142.34 L -142.34,106.87 L -103.65,71.64 L -123.95,22.64 L -176.22,25.08 L -176.22,-25.08 L -123.95,-22.64 L -103.65,-71.64 L -142.34,-106.87 L -106.87,-142.34 L -71.64,-103.65 L -22.64,-123.95 L -25.08,-176.22 L 25.08,-176.22 L 22.64,-123.95 L 71.64,-103.65 L 106.87,-142.34 L 142.34,-106.87 L 103.65,-71.64 Z" fill="#FFFFFF" mask="url(#cogCutout)"/>
+  </g>
 </svg>
