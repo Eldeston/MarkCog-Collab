@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#007bff">
+    <title>MarkCog Collab — Offline-First Project Management</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <div class="app-shell">
+        <nav class="nav-rail" aria-label="Primary Navigation">
+            <button class="nav-item active" data-view="home" type="button">
+                <span class="nav-icon" aria-hidden="true">🏠</span>
+                <span>Home</span>
+            </button>
+            <button class="nav-item" data-view="dashboard" type="button">
+                <span class="nav-icon" aria-hidden="true">📊</span>
+                <span>Dashboard</span>
+            </button>
+            <button class="nav-item" data-view="shared" type="button">
+                <span class="nav-icon" aria-hidden="true">👥</span>
+                <span>Shared</span>
+            </button>
+            <button class="nav-item" data-view="agents" type="button">
+                <span class="nav-icon" aria-hidden="true">🤖</span>
+                <span>Agents</span>
+            </button>
+            <button class="nav-item" data-view="account" type="button">
+                <span class="nav-icon" aria-hidden="true">👤</span>
+                <span>Account</span>
+            </button>
+        </nav>
+
+        <main class="main-content">
+            <header class="page-header">
+                <div>
+                    <h1 class="page-title" id="greetingHeading">Welcome back.</h1>
+                    <p class="muted" id="subGreeting" style="margin: 4px 0 0;">Local-first workspace powered by IndexedDB &amp; MongoDB sync.</p>
+                </div>
+                <div class="status-bar">
+                    <span class="pill pill-online" id="connectivityPill">● Online</span>
+                    <span class="pill pill-queue" id="syncQueuePill">0 queued</span>
+                    <button class="btn btn-secondary btn-sm" id="syncNowBtn" type="button">Sync Now</button>
+                </div>
+            </header>
+
+            <!-- HOME VIEW (Your Projects + Board Detail) -->
+            <section class="view active" id="view-home">
+                <div id="projectsOverview">
+                    <div class="toolbar">
+                        <input class="search-input" id="searchInput" type="search" placeholder="Search projects or tasks offline...">
+                        <select class="form-control" id="workspaceFilter" aria-label="Filter by workspace">
+                            <option value="all">All Workspaces</option>
+                            <option value="Personal">Personal</option>
+                            <option value="Academic">Academic</option>
+                            <option value="Team">Team</option>
+                        </select>
+                        <button class="btn btn-primary" id="openNewBoardBtn" type="button">+ New Board</button>
+                    </div>
+                    <h2 class="section-heading">Your Projects</h2>
+                    <div class="projects-grid" id="projectsGrid"></div>
+                </div>
+
+                <div id="boardDetailView" style="display: none;">
+                    <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:10px;">
+                        <button class="btn btn-ghost btn-sm" id="backToProjectsBtn" type="button">← Back to Projects</button>
+                        <div style="display:flex; gap:8px;">
+                            <button class="btn btn-secondary btn-sm" id="addColumnBtn" type="button">+ Column</button>
+                            <button class="btn btn-danger btn-sm" id="deleteProjectBtn" type="button">Delete Board</button>
+                        </div>
+                    </div>
+                    <h2 class="section-heading" id="boardTitle" style="margin-top:16px; margin-bottom:4px;"></h2>
+                    <p class="project-meta" id="boardMeta"></p>
+                    <div class="board-columns" id="boardColumns"></div>
+                </div>
+            </section>
+
+            <!-- DASHBOARD VIEW -->
+            <section class="view" id="view-dashboard">
+                <h2 class="section-heading">Dashboard Overview</h2>
+                <div class="stats-grid" id="statsGrid"></div>
+                <div class="panel">
+                    <h3 style="margin-top:0;">Project Milestone Progress</h3>
+                    <div id="dashboardProgressList"></div>
+                </div>
+            </section>
+
+            <!-- SHARED VIEW -->
+            <section class="view" id="view-shared">
+                <h2 class="section-heading">Shared Workspaces</h2>
+                <p class="muted">Collaborative boards with team members appear here when online and remain readable offline once synced.</p>
+                <div class="projects-grid" id="sharedGrid"></div>
+            </section>
+
+            <!-- AI AGENTS VIEW -->
+            <section class="view" id="view-agents">
+                <h2 class="section-heading">AI Planning Agents</h2>
+                <div class="panel">
+                    <p class="muted" style="margin-top:0;">Generate a starter Kanban board using Cloud AI (Google Gemini via server API) or the offline-capable local rule-based planner.</p>
+                    <form id="aiPlanForm">
+                        <div class="form-group">
+                            <label for="aiGoalInput">Project Goal</label>
+                            <input class="form-control" id="aiGoalInput" type="text" placeholder="e.g., Build a student event planning mobile app" required>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="aiProviderSelect">AI Provider</label>
+                                <select class="form-control" id="aiProviderSelect">
+                                    <option value="gemini">Cloud AI — Google Gemini (with local fallback)</option>
+                                    <option value="rule-based">Local Rule-Based Planning Engine (Offline)</option>
+                                </select>
+                            </div>
+                        </div>
+                        <button class="btn btn-primary" type="submit">Generate Kanban Plan</button>
+                    </form>
+                    <div class="message-box" id="aiMessageBox"></div>
+                </div>
+                <div class="panel" id="aiResultPanel" style="display:none;">
+                    <h3 style="margin-top:0;">Generated Plan</h3>
+                    <p id="aiPlanSummary" class="muted"></p>
+                    <div class="board-columns" id="aiPlanPreview"></div>
+                    <div style="margin-top:16px;">
+                        <button class="btn btn-primary" id="saveAiPlanBtn" type="button">Save as New Board</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- ACCOUNT VIEW -->
+            <section class="view" id="view-account">
+                <h2 class="section-heading">Account &amp; Sync Settings</h2>
+                <div class="panel">
+                    <p id="accountSummary" style="margin-top:0;"></p>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                        <a class="btn btn-primary" id="authLinkBtn" href="/auth">Sign In / Create Account</a>
+                        <button class="btn btn-ghost" id="signOutBtn" type="button" style="display:none;">Sign Out</button>
+                        <button class="btn btn-secondary" id="toggleThemeBtn" type="button">Toggle Dark Mode</button>
+                    </div>
+                </div>
+                <div class="panel">
+                    <h3 style="margin-top:0;">Offline Storage &amp; Sync</h3>
+                    <p class="muted" id="lastSyncText">Last synced: Never (local-only mode)</p>
+                    <button class="btn btn-ghost btn-sm" id="resetDemoBtn" type="button">Restore Demo Boards</button>
+                </div>
+            </section>
+
+            <footer class="app-footer">
+                MarkCog Collab · Offline-First PWA · Deliverable Baseline
+            </footer>
+        </main>
+    </div>
+
+    <!-- New Board Modal -->
+    <div class="modal-backdrop" id="newBoardModal" role="dialog" aria-modal="true" aria-labelledby="newBoardModalTitle">
+        <div class="modal-card">
+            <h3 id="newBoardModalTitle">Create A New Board</h3>
+            <form id="newBoardForm">
+                <div class="form-group">
+                    <label for="newBoardTitle">Board Title</label>
+                    <input class="form-control" id="newBoardTitle" type="text" placeholder="e.g., Mobile App Final Sprint" required>
+                </div>
+                <div class="form-group">
+                    <label for="newBoardWorkspace">Workspace</label>
+                    <select class="form-control" id="newBoardWorkspace">
+                        <option value="Personal">Personal</option>
+                        <option value="Academic">Academic</option>
+                        <option value="Team">Team</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="newBoardDesc">Description (optional)</label>
+                    <textarea class="form-control" id="newBoardDesc" rows="2" placeholder="Brief project summary..."></textarea>
+                </div>
+                <div class="modal-actions">
+                    <button class="btn btn-ghost" id="cancelNewBoardBtn" type="button">Cancel</button>
+                    <button class="btn btn-primary" type="submit">Create Board</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/js/register-sw.js"></script>
+    <script type="module" src="/js/app.js"></script>
+</body>
+</html>

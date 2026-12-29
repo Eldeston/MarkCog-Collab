@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#007bff">
+    <title>Sign In — MarkCog Collab</title>
+    <link rel="manifest" href="/manifest.json">
+    <link rel="icon" type="image/svg+xml" href="/icons/icon.svg">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="auth-page">
+    <main class="auth-card">
+        <div style="margin-bottom: 18px;">
+            <a href="/" class="muted" style="font-size:0.85rem;">← Back to Workspace</a>
+            <h1 style="margin: 8px 0 4px; font-size:1.7rem;">MarkCog Collab</h1>
+            <p class="muted" style="margin: 0; font-size:0.9rem;">Sign in to synchronize your IndexedDB boards with MongoDB.</p>
+        </div>
+
+        <div class="auth-tabs">
+            <button class="btn btn-primary" id="tabLoginBtn" type="button">Sign In</button>
+            <button class="btn btn-ghost" id="tabSignupBtn" type="button">Create Account</button>
+        </div>
+
+        <form id="loginForm">
+            <div class="form-group">
+                <label for="loginEmail">Email</label>
+                <input class="form-control" id="loginEmail" type="email" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label for="loginPassword">Password</label>
+                <input class="form-control" id="loginPassword" type="password" required autocomplete="current-password">
+            </div>
+            <button class="btn btn-primary" type="submit" style="width:100%;">Sign In</button>
+        </form>
+
+        <form id="signupForm" style="display:none;">
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="signupFirstName">First Name</label>
+                    <input class="form-control" id="signupFirstName" type="text" required>
+                </div>
+                <div class="form-group">
+                    <label for="signupLastName">Last Name</label>
+                    <input class="form-control" id="signupLastName" type="text" required>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="signupEmail">Email</label>
+                <input class="form-control" id="signupEmail" type="email" required autocomplete="email">
+            </div>
+            <div class="form-group">
+                <label for="signupPassword">Password (min 8 chars)</label>
+                <input class="form-control" id="signupPassword" type="password" minlength="8" required autocomplete="new-password">
+            </div>
+            <button class="btn btn-primary" type="submit" style="width:100%;">Create Account</button>
+        </form>
+
+        <div class="message-box" id="authMessageBox"></div>
+    </main>
+
+    <script src="/js/register-sw.js"></script>
+    <script type="module" src="/js/auth.js"></script>
+</body>
+</html>

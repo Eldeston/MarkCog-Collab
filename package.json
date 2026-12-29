@@ -1,0 +1,17 @@
+{
+  "name": "markcog-collab",
+  "version": "0.1.0",
+  "description": "AI-Powered Offline-First Project Management Progressive Web Application (UCA / FEUC Mobile Application Development Final Assessment)",
+  "main": "app.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node app.js",
+    "dev": "node --watch app.js",
+    "check": "node --check app.js"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "mongodb": "^7.7.0"
+  }
+}

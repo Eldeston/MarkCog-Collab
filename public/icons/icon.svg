@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MarkCog Collab Icon">
+  <rect width="512" height="512" rx="112" fill="#007bff"/>
+  <rect x="88" y="108" width="144" height="296" rx="28" fill="#ffffff"/>
+  <rect x="268" y="108" width="156" height="176" rx="28" fill="#cce6ff"/>
+  <rect x="268" y="312" width="156" height="92" rx="28" fill="#041e3a"/>
+  <rect x="116" y="152" width="88" height="20" rx="10" fill="#007bff"/>
+  <rect x="116" y="196" width="88" height="20" rx="10" fill="#cce6ff"/>
+  <rect x="116" y="240" width="64" height="20" rx="10" fill="#cce6ff"/>
+  <circle cx="316" cy="176" r="18" fill="#007bff"/>
+  <rect x="348" y="166" width="48" height="20" rx="10" fill="#041e3a"/>
+  <circle cx="316" cy="228" r="18" fill="#007bff"/>
+  <rect x="348" y="218" width="48" height="20" rx="10" fill="#041e3a"/>
+  <rect x="304" y="348" width="84" height="20" rx="10" fill="#ffffff"/>
+</svg>
